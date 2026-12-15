@@ -456,6 +456,11 @@ profileForm.addEventListener("submit", (e) => {
 // Test tab
 // =========================================================
 const FREQUENCIES = [500, 1000, 2000, 4000];
+const EARS = {
+  right: { letter: "R", word: "Right", channel: 1, step: 3 }, // stereo channel 1 = right
+  left: { letter: "L", word: "Left", channel: 0, step: 4 },   // stereo channel 0 = left
+};
+const STEP_ORDER = ["prepare", "check", "right", "left", "result"];
 
 function greetingWord() {
   const h = new Date().getHours();
@@ -469,24 +474,69 @@ function renderTest() {
   renderLatest();
 }
 
+function scoreText(r) {
+  return r.ears
+    ? `Right ${r.ears.right.heardCount}/4, Left ${r.ears.left.heardCount}/4`
+    : `${Number(r.heardCount)}/4 heard`;
+}
+
 function renderLatest() {
   const results = currentUser()?.results || [];
   const last = results[results.length - 1];
   const el = $("latest");
-  const hide = !last || !$("test-intro").offsetParent;
+  const hide = !last || !$("step-prepare").offsetParent;
   el.classList.toggle("hidden", hide);
   if (hide) return;
   el.innerHTML = `
     <span class="h-icon ${last.passed ? "pass" : "fail"}">${icon(last.passed ? "check" : "x")}</span>
-    <span class="grow"><strong>Last test: ${last.passed ? "Pass" : "Fail"}, ${last.heardCount}/4 heard</strong><span>${esc(formatDate(last.date))} · See all results</span></span>
+    <span class="grow"><strong>Last test: ${last.passed ? "Pass" : "Fail"} · ${esc(scoreText(last))}</strong><span>${esc(formatDate(last.date))} · See all results</span></span>
     ${icon("chevron-right")}`;
 }
 
-function resetTestUI() {
-  $("test-intro").classList.remove("hidden");
-  $("test-running").classList.add("hidden");
-  $("test-result").classList.add("hidden");
+let testStep = "prepare";
+let runningEar = null;
+let rightResult = null; // right-ear result, kept until the left ear is done
+const earChecked = { right: false, left: false };
+
+// name: prepare | check | right | left | running | result
+function setStep(name, { scroll = true } = {}) {
+  const panelFor = { prepare: "step-prepare", check: "step-check", right: "step-ear", left: "step-ear", running: "test-running", result: "test-result" };
+  document.querySelectorAll(".tstep").forEach((el) => el.classList.add("hidden"));
+  $(panelFor[name]).classList.remove("hidden");
+  testStep = name;
+  if (name === "right" || name === "left") fillEarIntro(name);
+  if (name === "check") updateCheckUI();
+
+  const cur = STEP_ORDER.indexOf(name === "running" ? runningEar : name);
+  document.querySelectorAll("#test-stepper li").forEach((li, i) => {
+    const done = i < cur || (name === "result" && i === cur);
+    li.classList.toggle("done", done);
+    li.classList.toggle("current", i === cur && !done);
+    li.querySelector(".step-dot").innerHTML = done ? icon("check") : String(i + 1);
+  });
   renderLatest();
+  if (scroll) $("test-stepper").scrollIntoView({ block: "start", behavior: "smooth" });
+}
+
+function fillEarIntro(ear) {
+  const e = EARS[ear];
+  $("step-ear").dataset.ear = ear;
+  $("ear-hero-letter").textContent = e.letter;
+  $("ear-hero-word").textContent = `${e.word} ear`;
+  $("ear-badge").textContent = `Step ${e.step} of 5 · ${e.word} ear`;
+  $("ear-title").textContent = ear === "right" ? "Right ear test" : "Now your left ear";
+  $("ear-lead").innerHTML = ear === "right"
+    ? `You'll hear beeps in your <strong>right ear only</strong>. Your left ear stays silent.`
+    : `Right ear done. Now you'll hear beeps in your <strong>left ear only</strong>. Your right ear stays silent.`;
+  $("btn-start-ear-label").textContent = `Start ${ear} ear test`;
+  $("btn-ear-back").classList.toggle("hidden", ear === "left");
+}
+
+function resetTestUI() {
+  rightResult = null;
+  runningEar = null;
+  stopKeepAlive();
+  setStep("prepare", { scroll: false });
 }
 
 // =========================================================
@@ -502,16 +552,27 @@ function renderHistory() {
     <div class="stat"><div class="stat-label">Pass rate</div><div class="stat-value">${results.length ? Math.round((passes / results.length) * 100) : "—"}${results.length ? "<small>%</small>" : ""}</div></div>
     <div class="stat"><div class="stat-label">Last result</div><div class="stat-value ${last ? (last.passed ? "pass" : "fail") : ""}">${last ? (last.passed ? "Pass" : "Fail") : "—"}</div></div>`;
 
-  $("freq-panel").classList.toggle("hidden", !results.length);
-  $("freq-bars").innerHTML = FREQUENCIES.map((f) => {
-    const runs = results.map((r) => (r.results || []).find((x) => x.freq === f)).filter(Boolean);
-    const pct = runs.length ? Math.round((runs.filter((x) => x.heard).length / runs.length) * 100) : 0;
-    return `<div class="bar-row">
+  // per-ear stats only exist for tests taken since ears were tested separately
+  const earTests = results.filter((r) => r.ears);
+  $("freq-panel").classList.toggle("hidden", !earTests.length);
+  const pctFor = (ear, f) => {
+    const runs = earTests.map((r) => r.ears[ear].results.find((x) => x.freq === f)).filter(Boolean);
+    return runs.length ? Math.round((runs.filter((x) => x.heard).length / runs.length) * 100) : 0;
+  };
+  $("freq-bars").innerHTML = FREQUENCIES.map((f) => `
+    <div class="bar-row pair">
       <span class="lbl">${f.toLocaleString()}<small>Hz</small></span>
-      <div class="bar-track" role="img" aria-label="${f} Hz heard in ${pct}% of tests"><div class="bar-fill ${pct < 50 ? "low" : ""}" style="width:${pct}%"></div></div>
-      <span class="pct">${pct}%</span>
-    </div>`;
-  }).join("");
+      <div class="bar-pair">
+        ${["right", "left"].map((ear) => {
+          const pct = pctFor(ear, f);
+          return `<div class="bar-line">
+            <span class="side">${EARS[ear].letter}</span>
+            <div class="bar-track" role="img" aria-label="${EARS[ear].word} ear, ${f} Hz heard in ${pct}% of tests"><div class="bar-fill ${pct < 50 ? "low" : ""}" style="width:${pct}%"></div></div>
+            <span class="pct">${pct}%</span>
+          </div>`;
+        }).join("")}
+      </div>
+    </div>`).join("");
 
   $("btn-clear").classList.toggle("hidden", !results.length);
   resetClear();
@@ -521,15 +582,24 @@ function renderHistory() {
     list.innerHTML = `<li class="empty">${icon("clock")}<strong>No tests yet</strong><span>Take your first test and your results will appear here.</span><a class="btn btn-primary btn-sm" href="#test" style="margin-top:8px">Go to test</a></li>`;
     return;
   }
-  list.innerHTML = results.slice().reverse().map((r) => `
+  const dots = (arr) => (arr || []).map((x) => `<i class="${x.heard ? "ok" : ""}"></i>`).join("");
+  const dotTitle = (arr) => (arr || []).map((x) => `${x.freq} Hz: ${x.heard ? "heard" : "not heard"}`).join(", ");
+  list.innerHTML = results.slice().reverse().map((r) => {
+    const detail = r.ears
+      ? `<div class="h-ears">${["right", "left"].map((ear) => `
+          <div class="h-ear" title="${EARS[ear].word} ear: ${dotTitle(r.ears[ear].results)}">
+            <span class="side">${EARS[ear].letter}</span>
+            <span class="h-dots">${dots(r.ears[ear].results)}</span>
+            <span class="h-score ${r.ears[ear].passed ? "" : "fail"}">${Number(r.ears[ear].heardCount)}/4</span>
+          </div>`).join("")}</div>`
+      : `<div class="h-ears"><div class="h-ear" title="${dotTitle(r.results)}"><span class="side">Both</span><span class="h-dots">${dots(r.results)}</span><span class="h-score">${Number(r.heardCount)}/4</span></div></div>`;
+    return `
     <li>
       <span class="h-icon ${r.passed ? "pass" : "fail"}">${icon(r.passed ? "check" : "x")}</span>
       <div class="h-main"><strong>${r.passed ? "Pass" : "Fail"}</strong><span>${esc(formatDate(r.date))} · ${esc(formatTime(r.date))}</span></div>
-      <div class="h-dots" title="${(r.results || []).map((x) => `${x.freq} Hz: ${x.heard ? "heard" : "not heard"}`).join(", ")}">
-        ${(r.results || []).map((x) => `<i class="${x.heard ? "ok" : ""}"></i>`).join("")}
-      </div>
-      <span class="h-score">${Number(r.heardCount)}/4</span>
-    </li>`).join("");
+      ${detail}
+    </li>`;
+  }).join("");
 }
 
 let clearTimer = null;
@@ -594,14 +664,15 @@ const LEVEL_DB = 20;
 // REFERENCE_DB if you calibrate against a known headphone/volume setup.
 const REFERENCE_DB = 70;
 const GAIN = Math.pow(10, (LEVEL_DB - REFERENCE_DB) / 20); // about 0.003
-const SOUND_CHECK_GAIN = 0.08;
+const CHECK_GAIN = 0.08; // headphone check: clearly audible
 
 const BEEPS_PER_TONE = 3;    // short beeps per frequency
-const BEEP_MS = 250;
+const BEEP_MS = 300;
 const BEEP_GAP_MS = 200;
 const RESPONSE_WINDOW_MS = 2500; // time after beeps where a press still counts
 
 let audioCtx = null;
+let keepAlive = null;    // near-silent loop that keeps Bluetooth headphones awake
 let listening = false;   // true while a tone (or its response window) is active
 let heardThisTone = false;
 let currentRun = null;   // { cancelled: bool } for the active test
@@ -613,16 +684,92 @@ async function wait(ms, run) {
   if (run.cancelled) throw new Cancelled();
 }
 
-async function ensureAudio() {
-  // iOS 16.4+: play through the media channel so the silent switch doesn't mute the beeps
-  try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch {}
-  audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-  if (audioCtx.state !== "running") await audioCtx.resume();
+// Older iPhones (before iOS 16.4) mute Web Audio when the silent switch is on,
+// unless an <audio> element is playing. A looping silent WAV fixes that.
+let mediaUnlock = null;
+function silentWavURL() {
+  const n = 4000, buf = new Uint8Array(44 + n);
+  const dv = new DataView(buf.buffer);
+  const str = (o, s) => [...s].forEach((c, i) => (buf[o + i] = c.charCodeAt(0)));
+  str(0, "RIFF"); dv.setUint32(4, 36 + n, true); str(8, "WAVEfmt ");
+  dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+  dv.setUint32(24, 8000, true); dv.setUint32(28, 8000, true); dv.setUint16(32, 1, true); dv.setUint16(34, 8, true);
+  str(36, "data"); dv.setUint32(40, n, true); buf.fill(128, 44);
+  let bin = "";
+  buf.forEach((b) => (bin += String.fromCharCode(b)));
+  return "data:audio/wav;base64," + btoa(bin);
+}
+function unlockMediaChannel() {
+  if (!isIOS || navigator.audioSession || mediaUnlock) return;
+  mediaUnlock = document.createElement("audio");
+  mediaUnlock.setAttribute("x-webkit-airplay", "deny");
+  mediaUnlock.loop = true;
+  mediaUnlock.src = silentWavURL();
+  mediaUnlock.play().catch(() => {});
 }
 
-function playBeep(freq, startAt, durMs = BEEP_MS, gainValue = GAIN) {
+function stopKeepAlive() {
+  if (!keepAlive) return;
+  try { keepAlive.stop(); keepAlive.disconnect(); } catch {}
+  keepAlive = null;
+}
+// Bluetooth headphones go to sleep during silence and clip the start of the
+// next sound, so short beeps can vanish completely. A constant noise far
+// below hearing level (about -80 dBFS) keeps the connection awake.
+function startKeepAlive() {
+  if (keepAlive || !audioCtx) return;
+  const len = audioCtx.sampleRate;
+  const buffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * 1e-4;
+  const src = audioCtx.createBufferSource();
+  src.buffer = buffer;
+  src.loop = true;
+  src.connect(audioCtx.destination);
+  src.start();
+  keepAlive = src;
+}
+
+// fresh: build a new audio context so it uses the current output device
+// (for example headphones that were plugged in after the page loaded).
+async function ensureAudio({ fresh = false } = {}) {
+  // iOS 16.4+: play through the media channel so the silent switch doesn't mute the beeps
+  try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch {}
+  unlockMediaChannel();
+  if (fresh && audioCtx && !currentRun) {
+    stopKeepAlive();
+    audioCtx.close().catch(() => {});
+    audioCtx = null;
+  }
+  if (!audioCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) throw new Error("Web Audio not supported");
+    audioCtx = new AC();
+  }
+  if (audioCtx.state !== "running") {
+    await Promise.race([audioCtx.resume(), sleep(2000)]);
+    if (audioCtx.state !== "running") throw new Error("Audio did not start");
+  }
+  startKeepAlive();
+}
+
+// Headphones connected or disconnected: start over with the new device next time.
+navigator.mediaDevices?.addEventListener?.("devicechange", () => {
+  if (currentRun || !audioCtx) return;
+  stopKeepAlive();
+  audioCtx.close().catch(() => {});
+  audioCtx = null;
+});
+
+function audioError() {
+  toast("Sound couldn't start. Check your volume and headphones, then try again.", "error");
+}
+
+// Plays one beep into one ear only, using a stereo channel merger.
+function playBeep(freq, ear, startAt, durMs = BEEP_MS, gainValue = GAIN) {
   const osc = audioCtx.createOscillator();
   const gain = audioCtx.createGain();
+  const merger = audioCtx.createChannelMerger(2);
   osc.type = "sine";
   osc.frequency.value = freq;
   const end = startAt + durMs / 1000;
@@ -631,33 +778,67 @@ function playBeep(freq, startAt, durMs = BEEP_MS, gainValue = GAIN) {
   gain.gain.linearRampToValueAtTime(gainValue, startAt + 0.02);
   gain.gain.setValueAtTime(gainValue, end - 0.02);
   gain.gain.linearRampToValueAtTime(0, end);
-  osc.connect(gain).connect(audioCtx.destination);
+  osc.connect(gain);
+  gain.connect(merger, 0, EARS[ear].channel); // other channel gets nothing = silent
+  merger.connect(audioCtx.destination);
+  osc.onended = () => { try { merger.disconnect(); } catch {} };
   osc.start(startAt);
   osc.stop(end);
 }
 
-async function playTone(freq, run) {
+async function playTone(freq, ear, run) {
   const t0 = audioCtx.currentTime + 0.05;
   for (let i = 0; i < BEEPS_PER_TONE; i++) {
-    playBeep(freq, t0 + (i * (BEEP_MS + BEEP_GAP_MS)) / 1000);
+    playBeep(freq, ear, t0 + (i * (BEEP_MS + BEEP_GAP_MS)) / 1000);
   }
   await wait(BEEPS_PER_TONE * (BEEP_MS + BEEP_GAP_MS), run);
 }
 
-$("btn-sound-check").addEventListener("click", async () => {
-  const btn = $("btn-sound-check");
-  if (btn.classList.contains("playing")) return;
-  try { await ensureAudio(); } catch { return toast("Your browser blocked audio", "error"); }
-  btn.classList.add("playing");
-  btn.querySelector("span").textContent = "Playing…";
-  const t0 = audioCtx.currentTime + 0.05;
-  playBeep(1000, t0, 700, SOUND_CHECK_GAIN);
-  playBeep(1000, t0 + 0.9, 700, SOUND_CHECK_GAIN);
-  await sleep(1700);
-  btn.classList.remove("playing");
-  btn.querySelector("span").textContent = "Play again";
+// ---------- Step navigation ----------
+$("btn-to-check").addEventListener("click", () => setStep("check"));
+document.querySelectorAll("[data-goto]").forEach((b) => b.addEventListener("click", () => setStep(b.dataset.goto)));
+$("btn-check-done").addEventListener("click", () => setStep("right"));
+$("btn-ear-back").addEventListener("click", () => setStep("check"));
+$("btn-start-ear").addEventListener("click", () => runEar($("step-ear").dataset.ear));
+$("btn-retry").addEventListener("click", () => {
+  rightResult = null;
+  setStep("check");
 });
 
+// ---------- Headphone check ----------
+function updateCheckUI() {
+  ["right", "left"].forEach((ear) => {
+    const btn = $(`btn-check-${ear}`);
+    btn.classList.toggle("done", earChecked[ear]);
+    if (!btn.classList.contains("playing")) {
+      btn.querySelector(".ear-state").textContent = earChecked[ear] ? "Played. Tap to play again" : "Tap to play";
+    }
+  });
+  const ready = earChecked.right && earChecked.left;
+  $("btn-check-done").disabled = !ready;
+  $("check-hint").textContent = ready ? "Did each tone play in the correct ear only? If not, open the help above." : "Play both ears to continue.";
+}
+
+document.querySelectorAll(".ear-btn").forEach((btn) => {
+  btn.addEventListener("click", async () => {
+    if (btn.classList.contains("playing")) return;
+    const ear = btn.dataset.ear;
+    try { await ensureAudio({ fresh: true }); } catch { return audioError(); }
+    document.querySelectorAll(".ear-btn").forEach((b) => b.classList.remove("playing"));
+    btn.classList.add("playing");
+    btn.querySelector(".ear-state").textContent = "Playing…";
+    // short lead-in gives Bluetooth headphones time to wake up
+    const t0 = audioCtx.currentTime + 0.6;
+    playBeep(1000, ear, t0, 700, CHECK_GAIN);
+    playBeep(1000, ear, t0 + 0.9, 700, CHECK_GAIN);
+    await sleep(2300);
+    btn.classList.remove("playing");
+    earChecked[ear] = true;
+    updateCheckUI();
+  });
+});
+
+// ---------- Running ----------
 function registerPress() {
   const btn = $("btn-heard");
   btn.classList.remove("flash");
@@ -691,31 +872,32 @@ $("btn-cancel-test").addEventListener("click", () => {
   toast("Test cancelled", "error");
 });
 
-async function runTest() {
-  try { await ensureAudio(); } catch { return toast("Your browser blocked audio", "error"); }
+async function runEar(ear) {
+  try { await ensureAudio({ fresh: ear === "right" }); } catch { return audioError(); }
   cancelTest();
   const run = (currentRun = { cancelled: false });
+  runningEar = ear;
 
-  $("test-intro").classList.add("hidden");
-  $("test-result").classList.add("hidden");
-  $("test-running").classList.remove("hidden");
-  $("latest").classList.add("hidden");
+  $("run-ear-tag").textContent = EARS[ear].letter;
+  $("run-ear-label").textContent = `Testing your ${ear} ear`;
+  $("test-running").dataset.ear = ear;
+  renderFreqSteps(-1);
+  setStep("running");
   $("btn-heard").focus({ preventScroll: true });
-  $("test-running").scrollIntoView({ block: "center", behavior: "smooth" });
 
   const results = [];
   try {
     for (let i = 0; i < FREQUENCIES.length; i++) {
       const freq = FREQUENCIES[i];
       renderFreqSteps(i);
-      $("test-status").textContent = `Tone ${i + 1} of ${FREQUENCIES.length}. Listen carefully…`;
+      $("test-status").textContent = `${EARS[ear].word} ear · tone ${i + 1} of ${FREQUENCIES.length}. Listen carefully…`;
 
       // random pause so the user cannot predict when a beep will come
       await wait(1500 + Math.random() * 2500, run);
 
       heardThisTone = false;
       listening = true;
-      await playTone(freq, run);
+      await playTone(freq, ear, run);
       await wait(RESPONSE_WINDOW_MS, run);
       listening = false;
 
@@ -729,44 +911,76 @@ async function runTest() {
   currentRun = null;
 
   const heardCount = results.filter((r) => r.heard).length;
-  const passed = heardCount >= 2; // 2 or more = pass, 1 or less = fail
+  const earResult = { heardCount, passed: heardCount >= 2, results }; // 2+ of 4 = pass
 
+  if (ear === "right") {
+    rightResult = earResult;
+    setStep("left");
+    return;
+  }
+
+  const ears = { right: rightResult, left: earResult };
+  rightResult = null;
+  runningEar = null;
+  stopKeepAlive();
+  const passed = ears.right.passed && ears.left.passed;
   const user = currentUser();
-  updateUser({ results: [...(user.results || []), { date: Date.now(), heardCount, passed, results }] });
-  showResult(passed, heardCount, results);
+  updateUser({
+    results: [...(user.results || []), {
+      date: Date.now(),
+      passed,
+      heardCount: ears.right.heardCount + ears.left.heardCount,
+      ears,
+    }],
+  });
+  showResult(passed, ears);
 }
 
-function showResult(passed, heardCount, results) {
-  $("test-running").classList.add("hidden");
-  $("test-result").classList.remove("hidden");
+function showResult(passed, ears) {
+  setStep("result");
 
   $("result-hero").className = `result-hero ${passed ? "pass" : "fail"}`;
   $("result-icon-use").setAttribute("href", passed ? "#i-check" : "#i-x");
   $("result-title").textContent = passed ? "Pass" : "Fail";
-  $("result-detail").textContent = `You heard ${heardCount} of 4 tones at ${LEVEL_DB} dB.`;
+  $("result-detail").textContent = passed
+    ? `Both ears passed the ${LEVEL_DB} dB screening.`
+    : !ears.right.passed && !ears.left.passed
+      ? `Neither ear passed the ${LEVEL_DB} dB screening.`
+      : `Your ${ears.right.passed ? "left" : "right"} ear did not pass the ${LEVEL_DB} dB screening.`;
 
-  $("result-list").innerHTML = results.map((r) => `
-    <li>
-      <span class="hz">${r.freq.toLocaleString()}<small>Hz</small></span>
-      <span class="pill ${r.heard ? "ok" : "no"}">${icon(r.heard ? "check" : "x")}${r.heard ? "Heard" : "Not heard"}</span>
-    </li>`).join("");
+  $("ear-results").innerHTML = ["right", "left"].map((ear) => {
+    const r = ears[ear];
+    return `
+    <section class="ear-card ${r.passed ? "pass" : "fail"}">
+      <header>
+        <span class="ear-tag">${EARS[ear].letter}</span>
+        <div><strong>${EARS[ear].word} ear</strong><span>${r.heardCount} of 4 tones heard</span></div>
+        <span class="pill ${r.passed ? "ok" : "no"}">${icon(r.passed ? "check" : "x")}${r.passed ? "Pass" : "Fail"}</span>
+      </header>
+      <ul class="freq-grid">
+        ${r.results.map((x) => `
+          <li>
+            <span class="hz">${x.freq.toLocaleString()}<small>Hz</small></span>
+            <span class="pill ${x.heard ? "ok" : "no"}">${icon(x.heard ? "check" : "x")}${x.heard ? "Heard" : "Not heard"}</span>
+          </li>`).join("")}
+      </ul>
+    </section>`;
+  }).join("");
 
+  const all = ears.right.heardCount === 4 && ears.left.heardCount === 4;
   const advice = $("result-advice");
-  if (passed && heardCount === 4) {
+  if (passed && all) {
     advice.className = "alert alert-success";
-    advice.innerHTML = `${icon("check")}<div><strong>Great result.</strong><p>You heard every tone. Re-test periodically to keep track of your hearing.</p></div>`;
+    advice.innerHTML = `${icon("check")}<div><strong>Great result.</strong><p>You heard every tone in both ears. Re-test periodically to keep track of your hearing.</p></div>`;
   } else if (passed) {
     advice.className = "alert alert-warning";
-    advice.innerHTML = `${icon("alert")}<div><strong>You passed, but missed some tones.</strong><p>Try again in a quieter room. If you keep missing the same frequency, consider a professional hearing test.</p></div>`;
+    advice.innerHTML = `${icon("alert")}<div><strong>You passed, but missed some tones.</strong><p>Try again in a quieter room. If you keep missing the same tone in the same ear, consider a professional hearing test.</p></div>`;
   } else {
     advice.className = "alert alert-error";
-    advice.innerHTML = `${icon("alert")}<div><strong>We recommend a professional assessment.</strong><p>This screening suggests you may have difficulty hearing soft sounds. An audiologist can give you an accurate diagnosis.</p></div>`;
+    advice.innerHTML = `${icon("alert")}<div><strong>We recommend a professional assessment.</strong><p>This screening suggests you may have difficulty hearing soft sounds${ears.right.passed !== ears.left.passed ? " in one ear" : ""}. Before booking, make sure your headphones played correctly in the headphone check and try once more in a quiet room. An audiologist can give you an accurate diagnosis.</p></div>`;
   }
-  $("test-result").scrollIntoView({ block: "start", behavior: "smooth" });
 }
 
-$("btn-start").addEventListener("click", runTest);
-$("btn-retry").addEventListener("click", runTest);
-
+resetTestUI();
 route();
 }

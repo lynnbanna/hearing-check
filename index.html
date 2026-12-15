@@ -249,34 +249,127 @@
       <section id="view-test" class="view hidden">
         <header class="page-head">
           <h1><span id="greet-time">Hello</span>, <span id="user-name"></span></h1>
-          <p>Ready for a quick hearing check? It takes about two minutes.</p>
+          <p>Ready for a quick hearing check? We'll guide you through each step.</p>
         </header>
 
+        <ol class="stepper test-stepper" id="test-stepper" aria-label="Test progress">
+          <li data-step="prepare"><span class="step-dot">1</span><span>Prepare</span></li>
+          <li data-step="check"><span class="step-dot">2</span><span>Headphones</span></li>
+          <li data-step="right"><span class="step-dot">3</span><span>Right ear</span></li>
+          <li data-step="left"><span class="step-dot">4</span><span>Left ear</span></li>
+          <li data-step="result"><span class="step-dot">5</span><span>Results</span></li>
+        </ol>
+
         <div class="panel test-panel">
-          <!-- Intro -->
-          <div id="test-intro">
+          <!-- STEP 1: Prepare -->
+          <div id="step-prepare" class="tstep">
             <div class="intro-grid">
               <div>
-                <span class="badge">20 dB screening</span>
+                <span class="badge">Step 1 of 5 · Prepare</span>
                 <h2>Before you begin</h2>
-                <p class="lead">You'll hear soft beeps at four frequencies, one at a time, after a random pause. Tap <strong>I heard it</strong><span class="kbd-hint"> (or press <kbd>Space</kbd>)</span> whenever you hear one. Hearing 2 or more of the 4 tones is a pass.</p>
+                <p class="lead">This screening tests <strong>each ear on its own</strong>: first your right ear, then your left. You'll hear very soft beeps at four pitches and tap <strong>I heard it</strong> whenever you hear one. It takes about 3 minutes.</p>
+                <ol class="howto">
+                  <li><strong>Find a quiet room.</strong> Turn off the TV, music and fans.</li>
+                  <li><strong>Connect your headphones now</strong>, before you continue. Wired or Bluetooth both work.</li>
+                  <li><strong>Put them on the right way round.</strong> The side marked <b>R</b> goes on your right ear, <b>L</b> on your left.</li>
+                  <li><strong>Remove hearing aids</strong> if you wear them.</li>
+                </ol>
                 <div class="test-actions">
-                  <button class="btn btn-primary btn-lg" id="btn-start"><svg class="icon"><use href="#i-play"/></svg> Start test</button>
-                  <button class="btn btn-secondary btn-lg" id="btn-sound-check"><svg class="icon"><use href="#i-volume"/></svg> <span>Sound check</span></button>
+                  <button class="btn btn-primary btn-lg" id="btn-to-check">My headphones are on <svg class="icon"><use href="#i-arrow"/></svg></button>
                 </div>
-                <p class="hint-small">Sound check plays a clearly audible tone. Set a comfortable volume, then leave it unchanged.</p>
               </div>
               <ul class="prep">
-                <li><span class="prep-icon"><svg class="icon"><use href="#i-headphones"/></svg></span><div><strong>Wear headphones</strong><span>Wired or wireless, over both ears</span></div></li>
-                <li><span class="prep-icon"><svg class="icon"><use href="#i-moon"/></svg></span><div><strong>Find a quiet room</strong><span>Background noise affects results</span></div></li>
-                <li><span class="prep-icon"><svg class="icon"><use href="#i-volume"/></svg></span><div><strong>Set your volume</strong><span>Use the sound check first</span></div></li>
-                <li class="ios-only"><span class="prep-icon"><svg class="icon"><use href="#i-bell-off"/></svg></span><div><strong>On iPhone</strong><span>Turn off silent mode (the switch on the side) so the beeps can play</span></div></li>
+                <li><span class="prep-icon"><svg class="icon"><use href="#i-headphones"/></svg></span><div><strong>Headphones are required</strong><span>Speakers can't play a sound into one ear only</span></div></li>
+                <li><span class="prep-icon"><svg class="icon"><use href="#i-moon"/></svg></span><div><strong>Quiet room</strong><span>Background noise hides the soft beeps</span></div></li>
+                <li><span class="prep-icon"><svg class="icon"><use href="#i-clock"/></svg></span><div><strong>About 3 minutes</strong><span>4 tones per ear, with short pauses</span></div></li>
+                <li class="ios-only"><span class="prep-icon"><svg class="icon"><use href="#i-bell-off"/></svg></span><div><strong>On iPhone</strong><span>Turn off silent mode (the switch or Action button on the side) so the beeps can play</span></div></li>
               </ul>
             </div>
           </div>
 
+          <!-- STEP 2: Headphone check -->
+          <div id="step-check" class="tstep hidden">
+            <span class="badge">Step 2 of 5 · Headphones</span>
+            <h2 class="step-title">Check your headphones</h2>
+            <ol class="howto">
+              <li><strong>Set your volume to about half</strong> using your device's volume buttons or keys.</li>
+              <li><strong>Tap each button below.</strong> You should hear a clear tone in that ear <em>only</em>.</li>
+              <li><strong>Adjust the volume</strong> until the tone is clear and comfortable, not loud. Then don't change it again until the test is over.</li>
+            </ol>
+
+            <div class="ear-check">
+              <button class="ear-btn" id="btn-check-right" data-ear="right">
+                <span class="ear-tag">R</span>
+                <span class="ear-text"><strong>Play in right ear</strong><span class="ear-state">Tap to play</span></span>
+                <svg class="icon ear-ok"><use href="#i-check"/></svg>
+              </button>
+              <button class="ear-btn" id="btn-check-left" data-ear="left">
+                <span class="ear-tag">L</span>
+                <span class="ear-text"><strong>Play in left ear</strong><span class="ear-state">Tap to play</span></span>
+                <svg class="icon ear-ok"><use href="#i-check"/></svg>
+              </button>
+            </div>
+
+            <details class="trouble" id="trouble">
+              <summary><svg class="icon"><use href="#i-alert"/></svg> No sound, or sound in the wrong ear?</summary>
+              <div class="trouble-body">
+                <div class="ios-only">
+                  <h3>On iPhone</h3>
+                  <ul>
+                    <li>Turn off silent mode, then press the volume-up button on the side.</li>
+                    <li>Bluetooth headphones (like AirPods): open Control Center, tap the <b>AirPlay</b> icon on the music card, and pick your headphones.</li>
+                    <li>Sound in both ears? Turn off <b>Settings › Accessibility › Audio &amp; Visual › Mono Audio</b>.</li>
+                  </ul>
+                </div>
+                <div class="not-ios">
+                  <h3>On a computer</h3>
+                  <ul>
+                    <li>Click the speaker icon in the taskbar (Windows) or menu bar (Mac) and choose your headphones as the output.</li>
+                    <li>Make sure the volume isn't muted and is above 30%.</li>
+                    <li>Connected your headphones after opening this page? Tap the button again. If it's still silent, reload the page.</li>
+                  </ul>
+                </div>
+                <h3>Any device</h3>
+                <ul>
+                  <li>Bluetooth headphones must be connected and in your ears <em>before</em> you tap play.</li>
+                  <li>Wrong ear? Check the <b>L</b> and <b>R</b> marks and swap the headphones around.</li>
+                  <li>Headphones used for calls (headset mode) may play in both ears. Close any call apps and try again.</li>
+                </ul>
+              </div>
+            </details>
+
+            <div class="step-nav">
+              <button class="btn btn-ghost" data-goto="prepare"><svg class="icon flip"><use href="#i-arrow"/></svg> Back</button>
+              <button class="btn btn-primary" id="btn-check-done" disabled>Both ears sound right <svg class="icon"><use href="#i-arrow"/></svg></button>
+            </div>
+            <p class="hint-small right" id="check-hint">Play both ears to continue.</p>
+          </div>
+
+          <!-- STEP 3/4: Ear instructions (shared by right and left) -->
+          <div id="step-ear" class="tstep hidden">
+            <div class="ear-intro">
+              <div class="ear-hero"><span id="ear-hero-letter">R</span><small id="ear-hero-word">Right ear</small></div>
+              <div>
+                <span class="badge" id="ear-badge">Step 3 of 5 · Right ear</span>
+                <h2 class="step-title" id="ear-title">Right ear test</h2>
+                <p class="lead" id="ear-lead">You'll hear beeps in your <strong>right ear only</strong>.</p>
+                <ol class="howto">
+                  <li><strong>Keep your headphones on</strong> and leave the volume where it is.</li>
+                  <li><strong>Listen closely.</strong> The beeps are much quieter than the headphone check, and come after a random pause.</li>
+                  <li><strong>Tap "I heard it"</strong> as soon as you hear beeps<span class="kbd-hint">, or press <kbd>Space</kbd></span>. Don't guess.</li>
+                  <li><strong>Heard nothing?</strong> Just wait. The test moves on by itself.</li>
+                </ol>
+                <div class="step-nav start">
+                  <button class="btn btn-primary btn-lg" id="btn-start-ear"><svg class="icon"><use href="#i-play"/></svg> <span id="btn-start-ear-label">Start right ear test</span></button>
+                  <button class="btn btn-ghost" id="btn-ear-back"><svg class="icon flip"><use href="#i-arrow"/></svg> Back</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
           <!-- Running -->
-          <div id="test-running" class="hidden">
+          <div id="test-running" class="tstep hidden">
+            <div class="run-ear"><span class="ear-tag" id="run-ear-tag">R</span><span id="run-ear-label">Testing your right ear</span></div>
             <ol class="freq-steps" id="freq-steps"></ol>
             <p id="test-status" class="test-status" aria-live="polite">Get ready…</p>
             <div class="heard-wrap">
@@ -285,12 +378,12 @@
                 <span>I heard it</span>
               </button>
             </div>
-            <p class="hint-small center">Presses between tones are ignored<span class="kbd-hint">. You can also press <kbd>Space</kbd></span>.</p>
+            <p class="hint-small center">Tap only when you hear beeps. Presses between tones are ignored<span class="kbd-hint">. You can also press <kbd>Space</kbd></span>.</p>
             <div class="center"><button class="btn btn-link" id="btn-cancel-test">Cancel test</button></div>
           </div>
 
           <!-- Result -->
-          <div id="test-result" class="hidden">
+          <div id="test-result" class="tstep hidden">
             <div class="result-hero" id="result-hero">
               <div class="result-icon"><svg class="icon"><use href="#i-check" id="result-icon-use"/></svg></div>
               <div>
@@ -299,7 +392,7 @@
                 <p id="result-detail"></p>
               </div>
             </div>
-            <ul class="freq-grid" id="result-list"></ul>
+            <div class="ear-results" id="ear-results"></div>
             <div class="alert" id="result-advice"></div>
             <div class="test-actions">
               <button class="btn btn-primary" id="btn-retry"><svg class="icon"><use href="#i-refresh"/></svg> Take the test again</button>
@@ -325,7 +418,7 @@
         <div class="panel" id="freq-panel">
           <div class="panel-head">
             <h2 class="h3">How often you heard each tone</h2>
-            <p>Share of your tests in which you heard each frequency.</p>
+            <p>Share of your tests in which each ear heard each pitch. <b>R</b> = right ear, <b>L</b> = left ear.</p>
           </div>
           <div class="bars" id="freq-bars"></div>
         </div>

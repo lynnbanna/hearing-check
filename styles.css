@@ -615,3 +615,119 @@ input[type="date"]::-webkit-calendar-picker-indicator { position: absolute; inse
   .topbar { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--surface); }
 }
 .is-ios .kbd-hint { display: none; }
+
+/* ---------- Guided test (v4) ---------- */
+.not-ios { display: block; }
+.is-ios .not-ios { display: none; }
+.test-stepper { margin-bottom: 20px; }
+.tstep.hidden { display: none; }
+.step-title { font-size: 1.75rem; font-weight: 800; margin-bottom: 14px; }
+.icon.flip { transform: scaleX(-1); }
+.hint-small.right { text-align: right; margin-top: 10px; }
+
+/* numbered instructions */
+.howto { list-style: none; counter-reset: howto; padding: 0; margin: 0 0 26px; display: grid; gap: 12px; max-width: 62ch; }
+.howto li { counter-increment: howto; position: relative; padding-left: 40px; color: var(--ink-2); line-height: 1.5; }
+.howto li::before {
+  content: counter(howto); position: absolute; left: 0; top: -1px;
+  display: grid; place-items: center; width: 27px; height: 27px; border-radius: 50%;
+  background: var(--accent-soft); color: var(--accent-strong); font-weight: 800; font-size: 0.875rem;
+}
+.howto strong { color: var(--ink); }
+
+/* ear badges */
+.ear-tag {
+  display: inline-grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 12px;
+  background: var(--navy); color: #fff; font-weight: 800; font-size: 1.125rem;
+}
+
+/* headphone check */
+.ear-check { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 18px; }
+.ear-btn {
+  display: flex; align-items: center; gap: 14px; text-align: left; min-height: 76px;
+  padding: 14px 16px; border-radius: var(--radius); cursor: pointer; font: inherit; color: var(--ink);
+  background: var(--surface-2); border: 1.5px solid var(--border);
+  transition: border-color .15s, background .15s, box-shadow .15s;
+}
+.ear-btn:hover { border-color: var(--accent); }
+.ear-btn:focus-visible { outline: none; box-shadow: var(--ring); }
+.ear-text { flex: 1; min-width: 0; }
+.ear-text strong { display: block; font-weight: 700; }
+.ear-state { display: block; font-size: 0.875rem; color: var(--ink-3); }
+.ear-ok { width: 22px; height: 22px; stroke-width: 3; color: var(--accent); opacity: 0; transition: opacity .2s; }
+.ear-btn.done { border-color: var(--accent); background: var(--accent-soft); }
+.ear-btn.done .ear-ok { opacity: 1; }
+.ear-btn.done .ear-tag, .ear-btn.playing .ear-tag { background: var(--accent); }
+.ear-btn.playing { border-color: var(--accent); box-shadow: var(--ring); }
+.ear-btn.playing .ear-tag { animation: pulse 1s ease-in-out infinite; }
+@keyframes pulse { 50% { transform: scale(0.9); } }
+
+.trouble { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); margin-bottom: 22px; }
+.trouble summary {
+  display: flex; align-items: center; gap: 10px; padding: 14px 16px; min-height: 48px;
+  cursor: pointer; font-weight: 700; color: var(--ink); list-style: none;
+}
+.trouble summary::-webkit-details-marker { display: none; }
+.trouble summary::after { content: "+"; margin-left: auto; font-size: 1.25rem; color: var(--ink-3); }
+.trouble[open] summary::after { content: "−"; }
+.trouble summary .icon { color: var(--warn); }
+.trouble-body { padding: 0 16px 16px 44px; color: var(--ink-2); }
+.trouble-body h3 { font-size: 0.9375rem; font-weight: 700; color: var(--ink); margin: 12px 0 6px; }
+.trouble-body ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 0.9375rem; line-height: 1.45; }
+
+.step-nav { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: center; }
+.step-nav.start { justify-content: flex-start; }
+
+/* ear intro */
+.ear-intro { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 36px; align-items: start; }
+.ear-hero {
+  display: grid; place-items: center; align-content: center; gap: 4px; aspect-ratio: 1;
+  border-radius: 28px; background: linear-gradient(150deg, var(--navy), #134e5e); color: #fff;
+}
+.ear-hero span { font-size: 4.5rem; font-weight: 800; line-height: 1; color: #5eead4; }
+.ear-hero small { font-weight: 700; font-size: 0.9375rem; opacity: .85; }
+
+/* running */
+.run-ear { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 18px; font-weight: 700; font-size: 1.0625rem; }
+.run-ear .ear-tag { width: 34px; height: 34px; font-size: 1rem; background: var(--accent); }
+
+/* results per ear */
+.ear-results { display: grid; gap: 14px; margin-bottom: 20px; }
+.ear-card { border: 1px solid var(--border); border-radius: var(--radius-lg, 18px); padding: 16px; }
+.ear-card header { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+.ear-card header div { flex: 1; min-width: 0; }
+.ear-card header strong { display: block; font-weight: 800; }
+.ear-card header span:not(.pill):not(.ear-tag) { font-size: 0.9375rem; color: var(--ink-2); }
+.ear-card.pass .ear-tag { background: var(--accent); }
+.ear-card.fail .ear-tag { background: var(--fail); }
+.ear-card .pill { align-self: center; }
+.ear-card .freq-grid { margin: 0; }
+
+/* history: per-ear rows */
+.history li { grid-template-columns: auto minmax(0, 1fr) auto; }
+.h-ears { display: grid; gap: 6px; }
+.h-ear { display: flex; align-items: center; gap: 10px; justify-content: flex-end; }
+.side { font-size: 0.8125rem; font-weight: 800; color: var(--ink-3); min-width: 14px; text-align: center; }
+.h-score.fail { color: var(--fail); }
+.bar-row.pair { grid-template-columns: 80px minmax(0, 1fr); align-items: start; }
+.bar-row.pair .lbl { padding-top: 2px; }
+.bar-pair { display: grid; gap: 8px; }
+.bar-line { display: grid; grid-template-columns: 16px minmax(0, 1fr) 48px; gap: 10px; align-items: center; }
+
+@media (max-width: 900px) {
+  .ear-intro { grid-template-columns: 1fr; gap: 20px; }
+  .ear-hero { aspect-ratio: auto; grid-auto-flow: column; justify-content: start; gap: 14px; padding: 16px 20px; border-radius: var(--radius); }
+  .ear-hero span { font-size: 2.5rem; }
+  .ear-hero small { font-size: 1.0625rem; }
+}
+@media (max-width: 640px) {
+  .test-stepper li:not(:last-child)::after { width: 18px; margin: 0 6px; }
+  .ear-check { grid-template-columns: 1fr; }
+  .step-title { font-size: 1.5rem; }
+  .step-nav { flex-direction: column-reverse; align-items: stretch; }
+  .step-nav .btn { width: 100%; }
+  .hint-small.right { text-align: center; }
+  .bar-row.pair { grid-template-columns: 64px minmax(0, 1fr); gap: 10px; }
+  .bar-line { grid-template-columns: 14px minmax(0, 1fr) 42px; gap: 8px; }
+  .trouble-body { padding-left: 16px; }
+}
