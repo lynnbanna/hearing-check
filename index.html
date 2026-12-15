@@ -382,12 +382,30 @@
             <div class="center"><button class="btn btn-link" id="btn-cancel-test">Cancel test</button></div>
           </div>
 
+          <!-- Result for one ear -->
+          <div id="step-ear-result" class="tstep hidden">
+            <span class="badge" id="er-badge">Right ear result</span>
+            <div class="result-hero" id="er-hero">
+              <div class="result-icon"><svg class="icon"><use href="#i-check" id="er-icon-use"/></svg></div>
+              <div>
+                <p class="result-kicker" id="er-kicker">Right ear</p>
+                <h2 id="er-title"></h2>
+                <p id="er-detail"></p>
+              </div>
+            </div>
+            <ul class="freq-grid" id="er-list"></ul>
+            <p class="er-next" id="er-next-text"></p>
+            <div class="step-nav start">
+              <button class="btn btn-primary btn-lg" id="btn-er-next"><span id="btn-er-next-label">Continue to left ear</span> <svg class="icon"><use href="#i-arrow"/></svg></button>
+            </div>
+          </div>
+
           <!-- Result -->
           <div id="test-result" class="tstep hidden">
             <div class="result-hero" id="result-hero">
               <div class="result-icon"><svg class="icon"><use href="#i-check" id="result-icon-use"/></svg></div>
               <div>
-                <p class="result-kicker">Your result</p>
+                <p class="result-kicker">Final result · both ears</p>
                 <h2 id="result-title"></h2>
                 <p id="result-detail"></p>
               </div>

@@ -496,20 +496,22 @@ function renderLatest() {
 let testStep = "prepare";
 let runningEar = null;
 let rightResult = null; // right-ear result, kept until the left ear is done
+let finalEars = null;   // both ears, shown on the final results screen
 const earChecked = { right: false, left: false };
 
 // name: prepare | check | right | left | running | result
 function setStep(name, { scroll = true } = {}) {
-  const panelFor = { prepare: "step-prepare", check: "step-check", right: "step-ear", left: "step-ear", running: "test-running", result: "test-result" };
+  const panelFor = { prepare: "step-prepare", check: "step-check", right: "step-ear", left: "step-ear", running: "test-running", "right-result": "step-ear-result", "left-result": "step-ear-result", result: "test-result" };
   document.querySelectorAll(".tstep").forEach((el) => el.classList.add("hidden"));
   $(panelFor[name]).classList.remove("hidden");
   testStep = name;
   if (name === "right" || name === "left") fillEarIntro(name);
   if (name === "check") updateCheckUI();
 
-  const cur = STEP_ORDER.indexOf(name === "running" ? runningEar : name);
+  const earDone = name.endsWith("-result") && name !== "result";
+  const cur = STEP_ORDER.indexOf(name === "running" ? runningEar : earDone ? name.replace("-result", "") : name);
   document.querySelectorAll("#test-stepper li").forEach((li, i) => {
-    const done = i < cur || (name === "result" && i === cur);
+    const done = i < cur || ((name === "result" || earDone) && i === cur);
     li.classList.toggle("done", done);
     li.classList.toggle("current", i === cur && !done);
     li.querySelector(".step-dot").innerHTML = done ? icon("check") : String(i + 1);
@@ -534,6 +536,7 @@ function fillEarIntro(ear) {
 
 function resetTestUI() {
   rightResult = null;
+  finalEars = null;
   runningEar = null;
   stopKeepAlive();
   setStep("prepare", { scroll: false });
@@ -802,6 +805,7 @@ $("btn-ear-back").addEventListener("click", () => setStep("check"));
 $("btn-start-ear").addEventListener("click", () => runEar($("step-ear").dataset.ear));
 $("btn-retry").addEventListener("click", () => {
   rightResult = null;
+  finalEars = null;
   setStep("check");
 });
 
@@ -915,13 +919,12 @@ async function runEar(ear) {
 
   if (ear === "right") {
     rightResult = earResult;
-    setStep("left");
+    showEarResult("right", earResult);
     return;
   }
 
   const ears = { right: rightResult, left: earResult };
   rightResult = null;
-  runningEar = null;
   stopKeepAlive();
   const passed = ears.right.passed && ears.left.passed;
   const user = currentUser();
@@ -933,8 +936,37 @@ async function runEar(ear) {
       ears,
     }],
   });
-  showResult(passed, ears);
+  finalEars = { passed, ears };
+  showEarResult("left", earResult);
 }
+
+// Result for one ear, shown right after that ear's test.
+function showEarResult(ear, r) {
+  const e = EARS[ear];
+  setStep(`${ear}-result`);
+  $("er-badge").textContent = `Step ${e.step} of 5 · ${e.word} ear result`;
+  $("er-hero").className = `result-hero ${r.passed ? "pass" : "fail"}`;
+  $("er-icon-use").setAttribute("href", r.passed ? "#i-check" : "#i-x");
+  $("er-kicker").textContent = `${e.word} ear`;
+  $("er-title").textContent = r.passed ? "Pass" : "Fail";
+  $("er-detail").textContent = `You heard ${r.heardCount} of 4 tones in your ${ear} ear.`;
+  $("er-list").innerHTML = r.results.map((x) => `
+    <li>
+      <span class="hz">${x.freq.toLocaleString()}<small>Hz</small></span>
+      <span class="pill ${x.heard ? "ok" : "no"}">${icon(x.heard ? "check" : "x")}${x.heard ? "Heard" : "Not heard"}</span>
+    </li>`).join("");
+  $("er-next-text").textContent = ear === "right"
+    ? "Next: the same test for your left ear. You'll get instructions first."
+    : "Both ears are done. See your combined result for both ears.";
+  $("btn-er-next-label").textContent = ear === "right" ? "Continue to left ear" : "See final results";
+  $("step-ear-result").dataset.ear = ear;
+}
+
+$("btn-er-next").addEventListener("click", () => {
+  if ($("step-ear-result").dataset.ear === "right") return setStep("left");
+  runningEar = null;
+  if (finalEars) showResult(finalEars.passed, finalEars.ears);
+});
 
 function showResult(passed, ears) {
   setStep("result");
